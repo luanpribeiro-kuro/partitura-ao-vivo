@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Bancada: Whisper contínuo</title>
+<style>body{font:15px/1.4 system-ui,sans-serif;margin:20px}#log{white-space:pre-wrap;font-size:13px}</style></head>
+<body>
+<h1>Bancada: Whisper contínuo</h1>
+<p>Uso no computador: <code>?audio=&lt;wav 16 kHz&gt;&amp;modelo=whisper-small&amp;lentidao=2.5&amp;salvar=&lt;endereço POST&gt;</code>.
+Processa o arquivo inteiro no relógio do áudio, com o mesmo motor da página.</p>
+<div id="estado">parado</div>
+<div id="log"></div>
+<script type="module">
+import { WhisperContinuo, criarLeitor } from "../js/whisper-continuo.js";
+const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/transformers.min.js";
+const q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const log = (s) => { $("log").textContent += s + "\n"; };
+
+function lerWav(buf) {
+  const d = new DataView(buf);
+  let p = 12, taxa = 0, dados = null;
+  while (p < d.byteLength) {
+    const id = String.fromCharCode(d.getUint8(p), d.getUint8(p+1), d.getUint8(p+2), d.getUint8(p+3));
+    const tam = d.getUint32(p + 4, true);
+    if (id === "fmt ") taxa = d.getUint32(p + 12, true);
+    if (id === "data") dados = new Int16Array(buf, p + 8, tam / 2);
+    p += 8 + tam + (tam % 2);
+  }
+  if (taxa !== 16000) throw new Error("esperava 16 kHz, veio " + taxa);
+  const f = new Float32Array(dados.length);
+  for (let i = 0; i < f.length; i++) f[i] = dados[i] / 32768;
+  return f;
+}
+
+window.rodar = async function () {
+  const modelo = q.get("modelo") || "whisper-base";
+  const lentidao = +(q.get("lentidao") || 1);
+  const passo = +(q.get("passo") || 1);
+  $("estado").textContent = "carregando " + modelo;
+  const tf = await import(TF);
+  const { ler, dispositivo } = await criarLeitor(tf, "onnx-community/" + modelo);
+  const audio = lerWav(await (await fetch(q.get("audio"))).arrayBuffer());
+  const eventos = [{ t: 0, tipo: "inicio" }];
+  const motor = new WhisperContinuo({ ler, lentidao, passo_s: passo, emitir: (e) => eventos.push(e) });
+  const ini = performance.now();
+  const PEDACO = 1365;   // ~85 ms, como o microfone a 48 kHz reamostrado
+  let k = 0;
+  for (let i = 0; i < audio.length; i += PEDACO, k++) {
+    await motor.empurrar(audio.subarray(i, Math.min(audio.length, i + PEDACO)));
+    window.progresso = { min: i / 16000 / 60, eventos: eventos.length };
+    if (k % 100 === 0) $("estado").textContent = `${modelo}: ${(i / 16000 / 60).toFixed(1)} min de ${(audio.length / 16000 / 60).toFixed(1)}, ${eventos.length} eventos`;
+  }
+  await motor.terminar();
+  eventos.push({ t: +(audio.length / 16000).toFixed(3), tipo: "fim" });
+  eventos.sort((a, b) => a.t - b.t);
+  const reg = { versao: 1, motor: modelo, ambiente: { dispositivo, lentidao, passo }, fonte: q.get("audio"),
+                deslocamento_conhecido: 0, eventos, segundos_reais: (performance.now() - ini) / 1000 };
+  if (q.get("salvar")) await fetch(q.get("salvar"), { method: "POST", body: JSON.stringify(reg) });
+  $("estado").textContent = "pronto";
+  const n = (t) => eventos.filter((e) => e.tipo === t).length;
+  log(`${modelo}: finais ${n("final")}, parciais ${n("parcial")}, descartes ${n("descarte")}, ${reg.segundos_reais.toFixed(0)} s reais`);
+  return log;
+};
+</script>
+</body></html>

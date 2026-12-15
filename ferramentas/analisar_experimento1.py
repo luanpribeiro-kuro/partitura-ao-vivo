@@ -45,24 +45,24 @@ def palavras_da_narracao(narr):
 def palavras_do_registro(reg):
     """Lista de (palavra, instante de chegada) dos eventos finais.
 
-    Quando há resultados parciais antes do final, a palavra conta como chegada no primeiro parcial
-    que já a trazia na mesma posição (é o que o decisor verá ao vivo).
+    A palavra conta como chegada no primeiro resultado parcial (desde o final anterior) que já a
+    trazia numa posição próxima (até 3 palavras de diferença), mesmo que o parcial tenha sido
+    reescrito depois: é o que o decisor verá ao vivo.
     """
-    saida = []
-    parcial, visto = [], []
+    saida, historico = [], []
     for ev in reg["eventos"]:
         tipo = ev.get("tipo")
         if tipo == "parcial":
-            ws = normalizar(ev.get("texto", ""))
-            novo = []
-            for k, w in enumerate(ws):
-                novo.append(visto[k] if k < len(parcial) and parcial[k] == w else ev["t"])
-            parcial, visto = ws, novo
+            historico.append((ev["t"], normalizar(ev.get("texto", ""))))
         elif tipo == "final":
             for k, w in enumerate(normalizar(ev.get("texto", ""))):
-                t = visto[k] if k < len(parcial) and parcial[k] == w else ev["t"]
+                t = ev["t"]
+                for tp, ws in historico:
+                    if any(ws[j] == w for j in range(max(0, k - 3), min(len(ws), k + 4))):
+                        t = min(t, tp)
+                        break
                 saida.append((w, t))
-            parcial, visto = [], []
+            historico = []
     return saida
 
 
@@ -159,6 +159,8 @@ def analisar(narr, reg, caminho_wav=None):
     pares = [(i, v * escala, c) for i, v, c in pares]
     difs = [chegada - verdade for _, verdade, chegada in pares]
     deslocamento, correlacao = deslocamento_por_volume(reg, caminho_wav, escala)
+    if reg.get("deslocamento_conhecido") is not None:          # bancada: relógio do próprio áudio
+        deslocamento, correlacao = float(reg["deslocamento_conhecido"]), 1.0
     if deslocamento is not None and correlacao >= 0.3:
         res["play_achado_pelo_volume"] = True
         res["correlacao_volume"] = correlacao
@@ -215,7 +217,7 @@ def resumo(res):
                           f"pior {max(atrasos):.1f} s")
     if res.get("segundos_de_registro_por_segundo_de_narracao", 1) != 1:
         linhas.append(f"- narração tocada a {1 / res['segundos_de_registro_por_segundo_de_narracao']:.2f}x")
-    linhas.append(f"- instante do play: {'achado pelo volume do microfone' if res.get('play_achado_pelo_volume') else 'estimado (sem volume)'}")
+    linhas.append(f"- instante do play: {'conhecido ou achado pelo volume' if res.get('play_achado_pelo_volume') else 'estimado (sem volume)'}")
     if res.get("aviso"):
         linhas.append(f"- AVISO: {res['aviso']}")
     return "\n".join(linhas)
