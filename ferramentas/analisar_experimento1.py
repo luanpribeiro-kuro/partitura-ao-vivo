@@ -66,7 +66,7 @@ def palavras_do_registro(reg):
     return saida
 
 
-def deslocamento_por_volume(reg, caminho_wav):
+def deslocamento_por_volume(reg, caminho_wav, escala=1.0):
     """Instante (no relógio do registro) em que a narração começou, alinhando o volume do microfone
     (registro["niveis"], a cada 0,25 s) ao volume do arquivo da narração. None se não houver dados."""
     niveis = reg.get("niveis")
@@ -80,6 +80,9 @@ def deslocamento_por_volume(reg, caminho_wav):
     passo = int(taxa * 0.25)
     n = len(dados) // passo
     ref = np.sqrt((dados[: n * passo].reshape(n, passo) ** 2).mean(axis=1))
+    if abs(escala - 1) > 0.01:                  # narração tocada mais rápida: reamostra a referência
+        t_ref = np.arange(len(ref)) * 0.25
+        ref = np.interp(np.arange(0, t_ref[-1] * escala, 0.25) / escala, t_ref, ref)
     mic = np.asarray(niveis, dtype=np.float64)
 
     def prep(x):
@@ -143,8 +146,19 @@ def analisar(narr, reg, caminho_wav=None):
     res["palavras_da_narracao_ouvidas"] = ouvidas
     res["cobertura"] = round(len(pares) / ouvidas, 3)
 
+    # velocidade de reprodução: inclinação de chegada contra verdade nos casamentos em sequência (>= 3 palavras)
+    seguros = [(ref[b.a + k][1], hip[b.b + k][1]) for b in sm.get_matching_blocks() if b.size >= 3 for k in range(b.size)]
+    escala = 1.0
+    if len(seguros) >= 50:
+        import numpy as np
+        xs, ys = np.array(seguros).T
+        escala = float(np.polyfit(xs, ys, 1)[0])
+        if abs(escala - 1) < 0.02:
+            escala = 1.0
+    res["segundos_de_registro_por_segundo_de_narracao"] = round(escala, 3)
+    pares = [(i, v * escala, c) for i, v, c in pares]
     difs = [chegada - verdade for _, verdade, chegada in pares]
-    deslocamento, correlacao = deslocamento_por_volume(reg, caminho_wav)
+    deslocamento, correlacao = deslocamento_por_volume(reg, caminho_wav, escala)
     if deslocamento is not None and correlacao >= 0.3:
         res["play_achado_pelo_volume"] = True
         res["correlacao_volume"] = correlacao
@@ -163,16 +177,17 @@ def analisar(narr, reg, caminho_wav=None):
     res["maior_intervalo_sem_texto_s"] = round(max((b - a for a, b in zip(chegadas, chegadas[1:])), default=0), 1)
 
     # cartões: primeiro casamento dentro do trecho de cada cartão
-    t_ini, t_fim = ref[i0][1], ref[i1][1]
+    t_ini, t_fim = ref[i0][1] * escala, ref[i1][1] * escala
     cartoes = []
     for n, (t, cid) in enumerate(marcas):
-        t_prox = marcas[n + 1][0] if n + 1 < len(marcas) else narr["duracao"]
+        t_prox = (marcas[n + 1][0] if n + 1 < len(marcas) else narr["duracao"]) * escala
+        t = t * escala
         if t_prox < t_ini or t > t_fim:
             continue
         dentro = [c - deslocamento - t for _, v, c in pares if t <= v < t_prox]
         cartoes.append({
             "id": cid,
-            "duracao_s": round(t_prox - t, 1),
+            "duracao_s": round(t_prox - t, 1),  # na velocidade em que foi tocada
             "primeira_palavra_apos_s": round(min(dentro), 1) if dentro else None,
             "palavras_casadas": len(dentro),
         })
@@ -198,6 +213,8 @@ def resumo(res):
         if atrasos:
             linhas.append(f"- primeira palavra de cada cartão reconhecida após: mediana {statistics.median(atrasos):.1f} s, "
                           f"pior {max(atrasos):.1f} s")
+    if res.get("segundos_de_registro_por_segundo_de_narracao", 1) != 1:
+        linhas.append(f"- narração tocada a {1 / res['segundos_de_registro_por_segundo_de_narracao']:.2f}x")
     linhas.append(f"- instante do play: {'achado pelo volume do microfone' if res.get('play_achado_pelo_volume') else 'estimado (sem volume)'}")
     if res.get("aviso"):
         linhas.append(f"- AVISO: {res['aviso']}")
