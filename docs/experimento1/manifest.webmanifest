@@ -1,0 +1,9 @@
+{
+  "name": "Experimento 1 · fala em texto",
+  "short_name": "Experimento 1",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2a6df4"
+}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Experimento 1">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Experimento 1 — fala em texto</title>
+<style>
+  :root { color-scheme: light dark; --borda: #8884; --acento: #2a6df4; --ok: #1a8a3a; --erro: #c62828; }
+  * { box-sizing: border-box; }
+  body { font: 17px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; margin: 0; padding: 16px max(16px, env(safe-area-inset-left)); max-width: 900px; margin-inline: auto; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .sub { opacity: .7; margin: 0 0 16px; font-size: .9rem; }
+  fieldset { border: 1px solid var(--borda); border-radius: 10px; margin: 0 0 12px; padding: 10px 12px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label.motor { display: block; padding: 8px 4px; }
+  label.motor small { display: block; opacity: .7; margin-left: 28px; }
+  input[type=radio] { transform: scale(1.3); margin-right: 10px; }
+  .botoes { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--borda); background: #8881; cursor: pointer; }
+  button.prim { background: var(--acento); color: #fff; border-color: var(--acento); }
+  button:disabled { opacity: .4; }
+  #painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+  .num { border: 1px solid var(--borda); border-radius: 10px; padding: 8px; }
+  .num b { display: block; font-size: 1.4rem; }
+  .num span { font-size: .8rem; opacity: .7; }
+  #estado { padding: 10px 12px; border-radius: 10px; background: #8882; }
+  #estado.ok { background: #1a8a3a22; } #estado.erro { background: #c6282822; }
+  #parcial { min-height: 2.6em; opacity: .65; font-style: italic; margin: 10px 0; }
+  #texto { border: 1px solid var(--borda); border-radius: 10px; padding: 10px; height: 34vh; overflow-y: auto; white-space: pre-wrap; font-size: .95rem; }
+  details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; }
+  .ambiente { font-size: .85rem; opacity: .8; }
+</style>
+</head>
+<body>
+<h1>Experimento 1 · fala em texto no aparelho</h1>
+<p class="sub">Mede qual transcritor aguenta uma palestra inteira. Não guarda nem envia nada da palestra: o registro fica só neste aparelho até você salvar.</p>
+
+<fieldset id="motores">
+  <legend>Transcritor</legend>
+  <label class="motor"><input type="radio" name="motor" value="safari" checked>Reconhecimento do navegador<small>Safari ou Chrome. Pode precisar de internet.</small></label>
+  <label class="motor"><input type="radio" name="motor" value="vosk">Vosk, português (≈ 32 MB)<small>Roda no aparelho, sem internet depois de carregado.</small></label>
+  <label class="motor"><input type="radio" name="motor" value="vosk-roteiro">Vosk restrito ao vocabulário do roteiro<small>Escolha abaixo o arquivo do roteiro (fica só no aparelho).</small></label>
+  <label class="motor"><input type="radio" name="motor" value="whisper-tiny">Whisper tiny (≈ 120 MB)<small>Roda no aparelho, em blocos de 5 segundos.</small></label>
+  <label class="motor"><input type="radio" name="motor" value="whisper-base">Whisper base (≈ 210 MB)<small>Mais preciso e mais pesado.</small></label>
+  <label class="motor"><input type="radio" name="motor" value="whisper-small">Whisper small (≈ 590 MB)<small>O mais preciso dos três; testa o limite de memória do iPad.</small></label>
+  <div id="campoRoteiro" hidden style="margin:6px 0 0 28px">
+    <input type="file" id="arqRoteiro" accept=".md,.txt,text/plain,text/markdown">
+    <div id="infoRoteiro" class="ambiente"></div>
+  </div>
+</fieldset>
+
+<div class="botoes">
+  <button id="btCarregar">1 · Carregar o transcritor</button>
+  <button id="btIniciar" class="prim" disabled>2 · Começar a ouvir</button>
+  <button id="btParar" disabled>Parar</button>
+  <button id="btSalvar">Salvar o registro</button>
+</div>
+
+<div id="estado">Escolha o transcritor e toque em “Carregar”.</div>
+
+<div id="painel">
+  <div class="num"><b id="nTempo">0:00</b><span>tempo ouvindo</span></div>
+  <div class="num"><b id="nPalavras">0</b><span>palavras finais</span></div>
+  <div class="num"><b id="nReinicios">0</b><span>religamentos</span></div>
+  <div class="num"><b id="nErros">0</b><span>erros</span></div>
+  <div class="num"><b id="nAtraso">—</b><span>processamento por bloco</span></div>
+  <div class="num"><b id="nSilencio">—</b><span>maior tempo sem texto</span></div>
+</div>
+
+<div id="parcial"></div>
+<div id="texto"></div>
+
+<details>
+  <summary>Ambiente e registro anterior</summary>
+  <p class="ambiente" id="ambiente"></p>
+  <div class="botoes"><button id="btRecuperar">Salvar o registro anterior (se a página caiu)</button></div>
+</details>
+
+<script src="app.js"></script>
+</body>
+</html>
