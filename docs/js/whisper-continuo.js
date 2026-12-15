@@ -78,7 +78,7 @@ export class WhisperContinuo {
       for (let k = ini; k < this.energias.length; k++) if (this.energias[k] < this.energias[melhor]) melhor = k;
       return this.fechar(melhor + 1);
     }
-    if (this.t - this.ultima_leitura >= this.passo_s && this.t >= this.livre_em) {
+    if (this.t - this.ultima_leitura >= this.passo_s && this.t >= this.livre_em && !this.ocupado) {
       this.ultima_leitura = this.t;
       this.agendar(this.audio(this.frase.length), "parcial");
     }
@@ -102,7 +102,14 @@ export class WhisperContinuo {
 
   agendar(audio, tipo) {
     const t_pedido = this.t;
+    this.ocupado = (this.ocupado || 0) + 1;      // ao vivo, o áudio continua chegando durante a leitura
     this.fila = this.fila.then(async () => {
+      try { await this.lerEEmitir(audio, tipo, t_pedido); } finally { this.ocupado--; }
+    });
+  }
+
+  async lerEEmitir(audio, tipo, t_pedido) {
+    {
       const inicio = Math.max(t_pedido, this.livre_em);
       const dur = audio.length / TAXA;
       const opcoes = { max_new_tokens: Math.ceil(dur * 6) + 8, contexto: this.contexto() };
@@ -123,7 +130,7 @@ export class WhisperContinuo {
       if (tipo === "parcial" && texto === this.ultimo_parcial) return;
       this.ultimo_parcial = tipo === "final" ? "" : texto;
       this.emitir({ t, tipo, texto, audio_s: +dur.toFixed(2), leitura_s: +gasto.toFixed(3) });
-    });
+    }
   }
 
   // fecha a frase em andamento (fim do áudio)

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Experimento 2 — dois transcritores juntos</title>
+<style>
+  :root { color-scheme: light dark; --borda: #8884; --acento: #2a6df4; }
+  * { box-sizing: border-box; }
+  body { font: 17px/1.45 -apple-system, system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 980px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; } .sub { opacity: .7; margin: 0 0 14px; font-size: .9rem; }
+  .botoes { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--borda); background: #8881; }
+  button.prim { background: var(--acento); color: #fff; border-color: var(--acento); }
+  button:disabled { opacity: .4; }
+  #estado { padding: 10px 12px; border-radius: 10px; background: #8882; }
+  #painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+  .num { border: 1px solid var(--borda); border-radius: 10px; padding: 8px; } .num b { display: block; font-size: 1.3rem; } .num span { font-size: .8rem; opacity: .7; }
+  .colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .caixa { border: 1px solid var(--borda); border-radius: 10px; padding: 10px; height: 40vh; overflow-y: auto; font-size: .92rem; white-space: pre-wrap; }
+  .caixa h2 { font-size: .95rem; margin: 0 0 6px; position: sticky; top: -10px; background: Canvas; }
+  .parcial { opacity: .6; font-style: italic; }
+</style>
+</head>
+<body>
+<h1>Experimento 2 · Vosk e Whisper base ao mesmo tempo</h1>
+<p class="sub">Mede se o iPad aguenta os dois transcritores juntos. Carregue com internet; depois pode ligar o modo avião. Teste de 5 minutos, perto do aparelho.</p>
+<div class="botoes">
+  <button id="btCarregar">1 · Carregar (≈ 240 MB na primeira vez)</button>
+  <button id="btIniciar" class="prim" disabled>2 · Começar a ouvir</button>
+  <button id="btParar" disabled>Parar</button>
+  <button id="btSalvar">Salvar o registro</button>
+</div>
+<div id="estado">Toque em “Carregar”.</div>
+<div id="painel">
+  <div class="num"><b id="nTempo">0:00</b><span>tempo ouvindo</span></div>
+  <div class="num"><b id="nVosk">0</b><span>palavras do Vosk</span></div>
+  <div class="num"><b id="nWhisper">0</b><span>palavras do Whisper</span></div>
+  <div class="num"><b id="nLeitura">—</b><span>leitura do Whisper</span></div>
+  <div class="num"><b id="nFila">—</b><span>atraso acumulado do Whisper</span></div>
+  <div class="num"><b id="nDescartes">0</b><span>alucinações descartadas</span></div>
+</div>
+<div class="colunas">
+  <div class="caixa" id="cxVosk"><h2>Vosk</h2><span id="tVosk"></span><span class="parcial" id="pVosk"></span></div>
+  <div class="caixa" id="cxWhisper"><h2>Whisper base</h2><span id="tWhisper"></span><span class="parcial" id="pWhisper"></span></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
