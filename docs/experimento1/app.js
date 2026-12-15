@@ -152,7 +152,18 @@ async function abrirMicrofone(aoReceber) {
     fonte = ctx.createMediaStreamSource(fluxo);
   }
   proc = ctx.createScriptProcessor(4096, 1, 1);
-  proc.onaudioprocess = (ev) => aoReceber(ev.inputBuffer);
+  // volume a cada 0,25 s: permite achar no computador o instante exato do play
+  const passo = Math.round(ctx.sampleRate * 0.25);
+  let soma = 0, n = 0;
+  registro.niveis = []; registro.niveis_inicio = +((agora() - t0) / 1000).toFixed(3);
+  proc.onaudioprocess = (ev) => {
+    const d = ev.inputBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      soma += d[i] * d[i];
+      if (++n === passo) { registro.niveis.push(+Math.sqrt(soma / n).toFixed(5)); soma = 0; n = 0; }
+    }
+    aoReceber(ev.inputBuffer);
+  };
   fonte.connect(proc);
   proc.connect(ctx.destination);
   evento("info", { texto: `microfone aberto a ${ctx.sampleRate} Hz` });
